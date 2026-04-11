@@ -1,0 +1,571 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Touchless Medical Viewer</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#050d1a;--panel:#0a1628;--card:#0d1f3c;
+  --border:#1a3a6b;--accent:#00d4ff;--accent2:#00ff88;
+  --text:#e0f0ff;--muted:#4a7fa5;--red:#ff4466;
+  --glow:0 0 20px rgba(0,212,255,0.4);
+  --glow2:0 0 20px rgba(0,255,136,0.4);
+}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',sans-serif;
+  min-height:100vh;overflow:hidden;background-image:
+  radial-gradient(ellipse at 20% 50%,rgba(0,50,120,0.15) 0%,transparent 60%),
+  radial-gradient(ellipse at 80% 20%,rgba(0,100,180,0.1) 0%,transparent 50%),
+  linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);
+  background-size:100% 100%,100% 100%,40px 40px,40px 40px;}
+
+/* ── HEADER ── */
+header{display:flex;align-items:center;justify-content:space-between;
+  padding:12px 24px;border-bottom:1px solid var(--border);
+  background:rgba(10,22,40,0.9);backdrop-filter:blur(10px);
+  position:relative;z-index:10;}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-icon{width:36px;height:36px;border-radius:8px;
+  background:linear-gradient(135deg,#003d7a,#0066cc);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:var(--glow);font-size:18px;}
+.logo h1{font-size:1.1rem;font-weight:700;letter-spacing:0.05em;
+  background:linear-gradient(90deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.logo p{font-size:0.65rem;color:var(--muted);letter-spacing:0.1em;text-transform:uppercase}
+.header-right{display:flex;align-items:center;gap:20px}
+.sys-status{display:flex;align-items:center;gap:8px;font-size:0.75rem}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--accent2);
+  box-shadow:var(--glow2);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.6;transform:scale(1.3)}}
+.time-display{font-size:0.75rem;color:var(--muted);font-family:monospace}
+
+/* ── MAIN LAYOUT ── */
+.main{display:grid;grid-template-columns:220px 1fr 260px;
+  grid-template-rows:1fr 70px;height:calc(100vh - 57px);gap:0}
+
+/* ── LEFT PANEL ── */
+.left-panel{background:rgba(10,22,40,0.8);border-right:1px solid var(--border);
+  padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+.panel-title{font-size:0.65rem;text-transform:uppercase;letter-spacing:0.15em;
+  color:var(--muted);padding-bottom:8px;border-bottom:1px solid var(--border)}
+.gesture-card{background:var(--card);border:1px solid var(--border);
+  border-radius:10px;padding:10px 12px;display:flex;align-items:center;
+  gap:10px;cursor:default;transition:all 0.3s;position:relative;overflow:hidden}
+.gesture-card::before{content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,transparent,rgba(0,212,255,0.05));
+  opacity:0;transition:opacity 0.3s}
+.gesture-card.active{border-color:var(--accent);box-shadow:var(--glow);
+  background:rgba(0,212,255,0.08)}
+.gesture-card.active::before{opacity:1}
+.gesture-card.active .g-icon{color:var(--accent);text-shadow:var(--glow)}
+.gesture-card.active .g-name{color:var(--accent)}
+.g-icon{font-size:1.4rem;width:32px;text-align:center;transition:all 0.3s}
+.g-info{flex:1}
+.g-name{font-size:0.78rem;font-weight:600;transition:color 0.3s}
+.g-action{font-size:0.65rem;color:var(--muted)}
+.ripple{position:absolute;border-radius:50%;background:rgba(0,212,255,0.3);
+  transform:scale(0);animation:ripple-anim 0.6s linear;pointer-events:none}
+@keyframes ripple-anim{to{transform:scale(4);opacity:0}}
+
+/* ── CENTER VIEWER ── */
+.center{display:flex;flex-direction:column;position:relative;overflow:hidden}
+.viewer-area{flex:1;display:flex;align-items:center;justify-content:center;
+  position:relative;background:#000;overflow:hidden}
+.scan-img{max-width:100%;max-height:100%;object-fit:contain;
+  border-radius:4px;transition:filter 0.3s}
+.viewer-overlay{position:absolute;inset:0;pointer-events:none}
+.corner{position:absolute;width:20px;height:20px;border-color:var(--accent);
+  border-style:solid;opacity:0.6}
+.corner.tl{top:16px;left:16px;border-width:2px 0 0 2px}
+.corner.tr{top:16px;right:16px;border-width:2px 2px 0 0}
+.corner.bl{bottom:16px;left:16px;border-width:0 0 2px 2px}
+.corner.br{bottom:16px;right:16px;border-width:0 2px 2px 0}
+.scan-label{position:absolute;top:16px;left:50%;transform:translateX(-50%);
+  background:rgba(0,0,0,0.6);border:1px solid var(--border);
+  border-radius:20px;padding:4px 16px;font-size:0.7rem;
+  color:var(--muted);letter-spacing:0.1em}
+.no-scan{display:flex;flex-direction:column;align-items:center;gap:12px;
+  color:var(--muted)}
+.no-scan .icon{font-size:4rem;opacity:0.3}
+.no-scan p{font-size:0.8rem;opacity:0.5}
+
+/* ── GESTURE DETECTED FLASH ── */
+.gesture-flash{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);
+  background:rgba(0,212,255,0.15);border:1px solid var(--accent);
+  border-radius:30px;padding:8px 24px;font-size:0.85rem;font-weight:600;
+  color:var(--accent);box-shadow:var(--glow);
+  opacity:0;transition:opacity 0.3s;pointer-events:none;white-space:nowrap}
+.gesture-flash.show{opacity:1}
+
+/* ── PAUSE OVERLAY ── */
+.pause-overlay{position:absolute;inset:0;background:rgba(0,0,0,0.75);
+  display:none;align-items:center;justify-content:center;flex-direction:column;
+  gap:16px;z-index:20;backdrop-filter:blur(4px)}
+.pause-overlay.show{display:flex}
+.pause-icon{font-size:4rem;color:var(--red);text-shadow:0 0 30px var(--red)}
+.pause-text{font-size:1.5rem;font-weight:700;color:var(--red);
+  letter-spacing:0.2em;text-transform:uppercase}
+.pause-hint{font-size:0.8rem;color:var(--muted)}
+
+/* ── RIGHT PANEL ── */
+.right-panel{background:rgba(10,22,40,0.8);border-left:1px solid var(--border);
+  padding:16px;display:flex;flex-direction:column;gap:16px;overflow-y:auto}
+
+/* Camera feed */
+.camera-container{position:relative;border-radius:12px;overflow:hidden;
+  border:1px solid var(--border);background:#000}
+.camera-feed{width:100%;display:block;border-radius:12px}
+.camera-label{position:absolute;top:8px;left:8px;
+  background:rgba(0,0,0,0.7);border:1px solid var(--border);
+  border-radius:4px;padding:2px 8px;font-size:0.6rem;
+  color:var(--accent);letter-spacing:0.1em;text-transform:uppercase}
+.camera-rec{position:absolute;top:8px;right:8px;
+  display:flex;align-items:center;gap:4px;font-size:0.6rem;color:var(--red)}
+.rec-dot{width:6px;height:6px;border-radius:50%;background:var(--red);
+  animation:pulse 1s infinite}
+
+/* Confidence meter */
+.metric-card{background:var(--card);border:1px solid var(--border);
+  border-radius:10px;padding:12px}
+.metric-label{font-size:0.65rem;text-transform:uppercase;
+  letter-spacing:0.1em;color:var(--muted);margin-bottom:8px}
+.metric-value{font-size:1.6rem;font-weight:700;
+  background:linear-gradient(90deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.metric-sub{font-size:0.65rem;color:var(--muted);margin-top:2px}
+.progress-bar{height:4px;background:rgba(255,255,255,0.1);
+  border-radius:2px;margin-top:8px;overflow:hidden}
+.progress-fill{height:100%;border-radius:2px;transition:width 0.4s ease;
+  background:linear-gradient(90deg,var(--accent),var(--accent2));
+  box-shadow:0 0 8px var(--accent)}
+
+/* Action log */
+.log-list{display:flex;flex-direction:column;gap:4px;max-height:180px;overflow-y:auto}
+.log-list::-webkit-scrollbar{width:3px}
+.log-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.log-entry{background:rgba(0,212,255,0.04);border:1px solid rgba(0,212,255,0.1);
+  border-radius:6px;padding:6px 10px;font-size:0.68rem;
+  display:flex;justify-content:space-between;align-items:center;
+  animation:slideIn 0.3s ease}
+@keyframes slideIn{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:translateX(0)}}
+.log-gesture{color:var(--accent);font-weight:600}
+.log-action{color:var(--accent2)}
+.log-time{color:var(--muted);font-size:0.6rem}
+
+/* ── STATUS BAR ── */
+.status-bar{grid-column:1/-1;background:rgba(5,13,26,0.95);
+  border-top:1px solid var(--border);display:flex;align-items:center;
+  padding:0 24px;gap:32px;backdrop-filter:blur(10px)}
+.stat-item{display:flex;align-items:center;gap:8px;font-size:0.72rem}
+.stat-icon{font-size:0.9rem;opacity:0.7}
+.stat-label{color:var(--muted);text-transform:uppercase;
+  letter-spacing:0.08em;font-size:0.62rem}
+.stat-value{color:var(--text);font-weight:600;font-family:monospace}
+.stat-divider{width:1px;height:30px;background:var(--border)}
+.hold-bar-wrap{display:flex;align-items:center;gap:8px;
+  opacity:0;transition:opacity 0.3s}
+.hold-bar-wrap.show{opacity:1}
+.hold-bar{width:100px;height:4px;background:rgba(255,255,255,0.1);
+  border-radius:2px;overflow:hidden}
+.hold-fill{height:100%;background:linear-gradient(90deg,#ff6600,#ff4466);
+  border-radius:2px;transition:width 0.1s linear;
+  box-shadow:0 0 8px #ff6600}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🏥</div>
+    <div>
+      <h1>Touchless Medical Viewer</h1>
+      <p>Gesture-Controlled Imaging System</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="sys-status">
+      <div class="status-dot" id="sys-dot"></div>
+      <span id="sys-label">System Active</span>
+    </div>
+    <div class="time-display" id="clock">--:--:--</div>
+  </div>
+</header>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- LEFT: Gesture Reference Panel -->
+  <div class="left-panel">
+    <div class="panel-title">Gesture Controls</div>
+
+    <div class="gesture-card" id="gc-swipe_right">
+      <div class="g-icon">👉</div>
+      <div class="g-info">
+        <div class="g-name">Swipe Right</div>
+        <div class="g-action">Next Image</div>
+      </div>
+    </div>
+    <div class="gesture-card" id="gc-swipe_left">
+      <div class="g-icon">👈</div>
+      <div class="g-info">
+        <div class="g-name">Swipe Left</div>
+        <div class="g-action">Previous Image</div>
+      </div>
+    </div>
+    <div class="gesture-card" id="gc-swipe_up">
+      <div class="g-icon">👆</div>
+      <div class="g-info">
+        <div class="g-name">Swipe Up</div>
+        <div class="g-action">Jump +5 Images</div>
+      </div>
+    </div>
+    <div class="gesture-card" id="gc-swipe_down">
+      <div class="g-icon">👇</div>
+      <div class="g-info">
+        <div class="g-name">Swipe Down</div>
+        <div class="g-action">Jump -5 Images</div>
+      </div>
+    </div>
+    <div class="gesture-card" id="gc-closed_fist">
+      <div class="g-icon">✊</div>
+      <div class="g-info">
+        <div class="g-name">Closed Fist</div>
+        <div class="g-action">Toggle Zoom</div>
+      </div>
+    </div>
+    <div class="gesture-card" id="gc-pinch">
+      <div class="g-icon">🤏</div>
+      <div class="g-info">
+        <div class="g-name">Pinch</div>
+        <div class="g-action">Fine Zoom</div>
+      </div>
+    </div>
+    <div class="gesture-card" id="gc-open_palm">
+      <div class="g-icon">🖐</div>
+      <div class="g-info">
+        <div class="g-name">Open Palm</div>
+        <div class="g-action">Slideshow / Brightness</div>
+      </div>
+    </div>
+    <div class="gesture-card" id="gc-thumbs_up">
+      <div class="g-icon">👍</div>
+      <div class="g-info">
+        <div class="g-name">Thumbs Up</div>
+        <div class="g-action">Mark Image</div>
+      </div>
+    </div>
+    <div class="gesture-card" id="gc-ok_sign">
+      <div class="g-icon">👌</div>
+      <div class="g-info">
+        <div class="g-name">OK Sign</div>
+        <div class="g-action">Confirm</div>
+      </div>
+    </div>
+    <div class="gesture-card" id="gc-peace_sign">
+      <div class="g-icon">✌️</div>
+      <div class="g-info">
+        <div class="g-name">Peace Sign</div>
+        <div class="g-action">Exit Zoom</div>
+      </div>
+    </div>
+    <div class="gesture-card" id="gc-three_fingers">
+      <div class="g-icon">🤟</div>
+      <div class="g-info">
+        <div class="g-name">Three Fingers</div>
+        <div class="g-action">Switch Context</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER: Medical Image Viewer -->
+  <div class="center">
+    <div class="viewer-area" id="viewer-area">
+      <img class="scan-img" id="scan-img" src="" alt="Medical Scan"/>
+      <div class="viewer-overlay">
+        <div class="corner tl"></div>
+        <div class="corner tr"></div>
+        <div class="corner bl"></div>
+        <div class="corner br"></div>
+        <div class="scan-label" id="scan-label">SCAN 0 / 0</div>
+      </div>
+      <div class="gesture-flash" id="gesture-flash">✋ Gesture Detected</div>
+      <div class="pause-overlay" id="pause-overlay">
+        <div class="pause-icon">⏸</div>
+        <div class="pause-text">System Paused</div>
+        <div class="pause-hint">Show open palm to resume</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Camera + Metrics + Log -->
+  <div class="right-panel">
+    <div class="panel-title">Live Camera</div>
+    <div class="camera-container">
+      <img class="camera-feed" id="camera-img" src="" alt="Camera Feed"/>
+      <div class="camera-label">LIVE</div>
+      <div class="camera-rec"><div class="rec-dot"></div>REC</div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-label">Model Confidence</div>
+      <div class="metric-value" id="conf-value">0%</div>
+      <div class="metric-sub" id="gesture-label-display">No Hand Detected</div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="conf-bar" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-label">Current Context</div>
+      <div class="metric-value" style="font-size:1rem" id="context-display">DEFAULT</div>
+      <div class="metric-sub" id="action-display">—</div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-label">Zoom / Brightness</div>
+      <div style="display:flex;gap:16px;margin-top:4px">
+        <div>
+          <div class="metric-sub">Zoom</div>
+          <div class="metric-value" style="font-size:1.1rem" id="zoom-display">1.0×</div>
+        </div>
+        <div>
+          <div class="metric-sub">Brightness</div>
+          <div class="metric-value" style="font-size:1.1rem" id="bright-display">128</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-title" style="margin-bottom:8px">Action Log</div>
+      <div class="log-list" id="log-list"></div>
+    </div>
+  </div>
+
+  <!-- STATUS BAR -->
+  <div class="status-bar">
+    <div class="stat-item">
+      <span class="stat-icon">🏥</span>
+      <div>
+        <div class="stat-label">Patient</div>
+        <div class="stat-value" id="sb-patient">P1234</div>
+      </div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+      <span class="stat-icon">🖼</span>
+      <div>
+        <div class="stat-label">Image Index</div>
+        <div class="stat-value" id="sb-index">0 / 0</div>
+      </div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+      <span class="stat-icon">🎯</span>
+      <div>
+        <div class="stat-label">Confidence</div>
+        <div class="stat-value" id="sb-conf">0%</div>
+      </div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+      <span class="stat-icon">🔍</span>
+      <div>
+        <div class="stat-label">Zoom</div>
+        <div class="stat-value" id="sb-zoom">1.0×</div>
+      </div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="hold-bar-wrap" id="hold-wrap">
+      <span style="font-size:0.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em" id="hold-label">Hold...</span>
+      <div class="hold-bar">
+        <div class="hold-fill" id="hold-fill" style="width:0%"></div>
+      </div>
+      <span style="font-size:0.7rem;color:#ff6600;font-weight:600" id="hold-pct">0%</span>
+    </div>
+    <div style="margin-left:auto;font-size:0.65rem;color:var(--muted)">
+      Gesture AI v2.0 — Medical Edition
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── STATE ──
+let lastGesture = '';
+let flashTimeout = null;
+let prevLogLen = 0;
+
+// ── CLOCK ──
+function updateClock() {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('en-US', {hour12: false});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── GESTURE CARD HIGHLIGHT ──
+const gestureCards = {};
+document.querySelectorAll('.gesture-card').forEach(el => {
+  const key = el.id.replace('gc-', '');
+  gestureCards[key] = el;
+});
+
+function highlightGesture(gesture) {
+  Object.values(gestureCards).forEach(c => c.classList.remove('active'));
+  const card = gestureCards[gesture];
+  if (card) {
+    card.classList.add('active');
+    // Ripple effect
+    const ripple = document.createElement('span');
+    ripple.className = 'ripple';
+    ripple.style.cssText = 'width:100px;height:100px;left:50%;top:50%;margin:-50px';
+    card.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 700);
+    card.scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+}
+
+// ── GESTURE FLASH ──
+function showFlash(gesture, action) {
+  const el = document.getElementById('gesture-flash');
+  const icons = {
+    swipe_right:'👉', swipe_left:'👈', swipe_up:'👆', swipe_down:'👇',
+    closed_fist:'✊', open_palm:'🖐', thumbs_up:'👍', pinch:'🤏',
+    ok_sign:'👌', peace_sign:'✌️', three_fingers:'🤟', four_fingers:'🖖',
+    point_up:'☝️'
+  };
+  const icon = icons[gesture] || '✋';
+  el.textContent = `${icon} ${gesture.replace(/_/g,' ')}${action ? ' → ' + action : ''}`;
+  el.classList.add('show');
+  clearTimeout(flashTimeout);
+  flashTimeout = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ── POLL STATUS ──
+async function fetchStatus() {
+  try {
+    const res = await fetch('/status');
+    const d = await res.json();
+
+    const conf = d.confidence || 0;
+    const gesture = d.gesture || 'No Hand';
+    const action = d.action || '';
+    const scanIdx = d.scan_index || 0;
+    const total = d.total_scans || 0;
+    const zoom = (d.zoom_scale || 1.0).toFixed(1);
+    const bright = Math.round(d.brightness || 128);
+    const paused = d.is_paused || false;
+    const holdPct = d.hold_progress || 0;
+    const holdTarget = d.hold_target || '';
+
+    // Confidence
+    document.getElementById('conf-value').textContent = conf + '%';
+    document.getElementById('conf-bar').style.width = conf + '%';
+    document.getElementById('sb-conf').textContent = conf + '%';
+    document.getElementById('gesture-label-display').textContent =
+      gesture === 'No Hand' ? 'No Hand Detected' : gesture.replace(/_/g,' ');
+
+    // Context & action
+    document.getElementById('context-display').textContent =
+      (d.context || 'default').toUpperCase().replace(/_/g,' ');
+    document.getElementById('action-display').textContent = action || '—';
+
+    // Scan index
+    document.getElementById('scan-label').textContent =
+      total > 0 ? `SCAN ${scanIdx + 1} / ${total}` : 'NO SCANS LOADED';
+    document.getElementById('sb-index').textContent =
+      total > 0 ? `${scanIdx + 1} / ${total}` : '— / —';
+
+    // Patient
+    document.getElementById('sb-patient').textContent = d.patient_id || 'P1234';
+
+    // Zoom / brightness
+    document.getElementById('zoom-display').textContent = zoom + '×';
+    document.getElementById('sb-zoom').textContent = zoom + '×';
+    document.getElementById('bright-display').textContent = bright;
+
+    // Pause overlay
+    document.getElementById('pause-overlay').classList.toggle('show', paused);
+    const sysDot = document.getElementById('sys-dot');
+    const sysLabel = document.getElementById('sys-label');
+    if (paused) {
+      sysDot.style.background = 'var(--red)';
+      sysDot.style.boxShadow = '0 0 10px var(--red)';
+      sysLabel.textContent = 'System Paused';
+    } else {
+      sysDot.style.background = 'var(--accent2)';
+      sysDot.style.boxShadow = 'var(--glow2)';
+      sysLabel.textContent = 'System Active';
+    }
+
+    // Hold progress bar
+    const holdWrap = document.getElementById('hold-wrap');
+    if (holdPct > 0) {
+      holdWrap.classList.add('show');
+      document.getElementById('hold-fill').style.width = holdPct + '%';
+      document.getElementById('hold-pct').textContent = holdPct + '%';
+      const target = holdTarget === 'PAUSE' ? 'Pause' :
+        holdTarget.replace(/_/g,' ');
+      document.getElementById('hold-label').textContent =
+        holdTarget === 'PAUSE' ? '⏸ Hold to pause...' : `→ ${target}`;
+    } else {
+      holdWrap.classList.remove('show');
+    }
+
+    // Gesture highlight + flash
+    if (gesture !== lastGesture && gesture !== 'No Hand' &&
+        !['Unknown','META_GESTURE_HANDLED','CONTINUOUS_HANDLED',
+          'PAUSED','RESUMED','CANCEL'].includes(gesture)) {
+      highlightGesture(gesture);
+      if (action) showFlash(gesture, action);
+      lastGesture = gesture;
+    }
+
+    // Update live frames
+    if (d.camera_frame) {
+      document.getElementById('camera-img').src =
+        'data:image/jpeg;base64,' + d.camera_frame;
+    }
+    if (d.scan_frame) {
+      document.getElementById('scan-img').src =
+        'data:image/jpeg;base64,' + d.scan_frame;
+    }
+
+  } catch(e) { /* ignore */ }
+}
+
+// ── POLL LOGS ──
+async function fetchLogs() {
+  try {
+    const res = await fetch('/logs');
+    const logs = await res.json();
+    if (logs.length === prevLogLen) return;
+    prevLogLen = logs.length;
+
+    const list = document.getElementById('log-list');
+    list.innerHTML = '';
+    [...logs].reverse().slice(0, 12).forEach(e => {
+      const div = document.createElement('div');
+      div.className = 'log-entry';
+      div.innerHTML = `
+        <span class="log-gesture">${(e.gesture||'').replace(/_/g,' ')}</span>
+        <span class="log-action">${e.action||''}</span>
+        <span class="log-time">${e.timestamp||''}</span>`;
+      list.appendChild(div);
+    });
+  } catch(e) { /* ignore */ }
+}
+
+// ── POLL LOOP ──
+setInterval(fetchStatus, 300);   // 300ms for snappy updates
+setInterval(fetchLogs, 1000);
+fetchStatus();
+fetchLogs();
+</script>
+</body>
+</html>
