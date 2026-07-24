@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080, initial-scale=1.0, user-scalable=no">
+    <title>Automotive Media Player</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            color: #ffffff;
+            overflow: hidden;
+            height: 1080px;
+            width: 1920px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: auto 1fr auto;
+            gap: 40px;
+            padding: 50px 80px;
+        }
+
+        /* Connection Status Banner - Top Right */
+        .connection-status {
+            position: fixed;
+            top: 30px;
+            right: 30px;
+            padding: 16px 28px;
+            border-radius: 30px;
+            font-size: 18px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            z-index: 1000;
+            transition: all 0.3s ease;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+        }
+
+        .connection-status.connected {
+            background: rgba(76, 175, 80, 0.25);
+            border: 3px solid #4CAF50;
+            color: #4CAF50;
+        }
+
+        .connection-status.disconnected {
+            background: rgba(244, 67, 54, 0.25);
+            border: 3px solid #F44336;
+            color: #F44336;
+        }
+
+        .connection-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .connected .connection-dot {
+            background: #4CAF50;
+        }
+
+        .disconnected .connection-dot {
+            background: #F44336;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Gesture Indicator Toast - Large for visibility */
+        .gesture-toast {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            padding: 50px 80px;
+            background: linear-gradient(135deg, rgba(33, 150, 243, 0.95), rgba(30, 136, 229, 0.95));
+            border-radius: 30px;
+            font-size: 48px;
+            font-weight: bold;
+            z-index: 2000;
+            box-shadow: 0 12px 40px rgba(33, 150, 243, 0.6);
+            transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            pointer-events: none;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .gesture-toast.show {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* Left Panel - Album Art */
+        .album-section {
+            grid-column: 1;
+            grid-row: 1 / -1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 40px;
+        }
+
+        .album-art {
+            width: 500px;
+            height: 500px;
+            border-radius: 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 180px;
+            box-shadow: 0 25px 80px rgba(0,0,0,0.6);
+            transition: transform 0.5s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .album-art::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.15), transparent);
+            transform: rotate(45deg);
+            animation: shimmer 3s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) translateY(100%) rotate(45deg); }
+        }
+
+        .album-art.playing {
+            animation: bounce 0.8s ease;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .track-info {
+            text-align: center;
+        }
+
+        .track-title {
+            font-size: 56px;
+            font-weight: bold;
+            margin-bottom: 16px;
+            letter-spacing: -1px;
+        }
+
+        .track-artist {
+            font-size: 36px;
+            color: #b0b0b0;
+            font-weight: 400;
+        }
+
+        /* Right Panel - Controls */
+        .controls-panel {
+            grid-column: 2;
+            grid-row: 1 / -1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 60px;
+            padding: 40px;
+        }
+
+        /* Time Display */
+        .time-display {
+            display: flex;
+            justify-content: space-between;
+            font-size: 24px;
+            color: #b0b0b0;
+            font-weight: 600;
+        }
+
+        /* Progress Bar */
+        .progress-section {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 12px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+            border-radius: 12px;
+        }
+
+        /* Main Controls - Extra Large Touch Targets */
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 60px;
+        }
+
+        .control-btn {
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.08);
+            border: 4px solid rgba(255,255,255,0.25);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 50px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .control-btn:hover {
+            background: rgba(255,255,255,0.15);
+            transform: scale(1.08);
+        }
+
+        .control-btn:active {
+            transform: scale(0.92);
+        }
+
+        .control-btn.play-pause {
+            width: 140px;
+            height: 140px;
+            font-size: 64px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            box-shadow: 0 15px 40px rgba(102, 126, 234, 0.6);
+        }
+
+        .control-btn.play-pause:hover {
+            background: linear-gradient(135deg, #7690ff 0%, #8a5fc7 100%);
+        }
+
+        /* Volume Section - Large Touch-Friendly */
+        .volume-section {
+            display: flex;
+            align-items: center;
+            gap: 30px;
+            padding: 30px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 25px;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .volume-icon {
+            font-size: 44px;
+            min-width: 60px;
+            text-align: center;
+        }
+
+        .volume-bar {
+            flex: 1;
+            height: 12px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 12px;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        .volume-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 70%;
+            transition: width 0.3s ease;
+            border-radius: 12px;
+        }
+
+        .volume-text {
+            font-size: 32px;
+            min-width: 90px;
+            text-align: right;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        /* Status Info Bar */
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 30px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 20px;
+            font-size: 20px;
+            color: #b0b0b0;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        /* Slide Animations */
+        .slide-left {
+            animation: slideLeft 0.5s ease;
+        }
+
+        .slide-right {
+            animation: slideRight 0.5s ease;
+        }
+
+        @keyframes slideLeft {
+            0% { transform: translateX(100px); opacity: 0; }
+            100% { transform: translateX(0); opacity: 1; }
+        }
+
+        @keyframes slideRight {
+            0% { transform: translateX(-100px); opacity: 0; }
+            100% { transform: translateX(0); opacity: 1; }
+        }
+
+        /* System Time Display */
+        .system-time {
+            position: fixed;
+            top: 30px;
+            left: 30px;
+            font-size: 32px;
+            font-weight: 700;
+            color: rgba(255,255,255,0.9);
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- System Time -->
+        <div class="system-time" id="systemTime">12:34</div>
+
+        <!-- Connection Status -->
+        <div class="connection-status disconnected" id="connectionStatus">
+            <div class="connection-dot"></div>
+            <span id="connectionText">Connecting...</span>
+        </div>
+
+        <!-- Gesture Toast Notification -->
+        <div class="gesture-toast" id="gestureToast"></div>
+
+        <!-- LEFT PANEL: Album Art & Track Info -->
+        <div class="album-section">
+            <div class="album-art" id="albumArt">
+                🎵
+            </div>
+            <div class="track-info">
+                <div class="track-title" id="trackTitle">Drive My Car</div>
+                <div class="track-artist" id="trackArtist">The Beatles</div>
+            </div>
+        </div>
+
+        <!-- RIGHT PANEL: Controls -->
+        <div class="controls-panel">
+            <!-- Time Display -->
+            <div class="progress-section">
+                <div class="time-display">
+                    <span id="currentTime">0:00</span>
+                    <span id="totalTime">3:45</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+            </div>
+
+            <!-- Main Controls -->
+            <div class="controls">
+                <div class="control-btn" id="prevBtn">⏮️</div>
+                <div class="control-btn play-pause" id="playPauseBtn">▶️</div>
+                <div class="control-btn" id="nextBtn">⏭️</div>
+            </div>
+
+            <!-- Volume Control -->
+            <div class="volume-section">
+                <div class="volume-icon" id="volumeIcon">🔊</div>
+                <div class="volume-bar">
+                    <div class="volume-fill" id="volumeFill"></div>
+                </div>
+                <div class="volume-text" id="volumeText">70%</div>
+            </div>
+
+            <!-- Status Bar -->
+            <div class="status-bar">
+                <div class="status-item">
+                    <span>🎵</span>
+                    <span id="trackNumber">1 / 6</span>
+                </div>
+                <div class="status-item" id="gestureIndicator">
+                    <span>✋</span>
+                    <span>Gesture Control Active</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden Audio Element -->
+    <audio id="audioPlayer" loop>
+        <source src="demo_track.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        // ========== STATE ==========
+        let isPlaying = false;
+        let currentVolume = 70;
+        let currentTrackIndex = 0;
+        let ws = null;
+        let reconnectInterval = null;
+
+        // Track playlist
+        const playlist = [
+            { title: "Drive My Car", artist: "The Beatles", emoji: "🎵", duration: "2:30" },
+            { title: "Blinding Lights", artist: "The Weeknd", emoji: "✨", duration: "3:20" },
+            { title: "Levitating", artist: "Dua Lipa", emoji: "🚀", duration: "3:23" },
+            { title: "Stayin' Alive", artist: "Bee Gees", emoji: "🕺", duration: "4:45" },
+            { title: "Bohemian Rhapsody", artist: "Queen", emoji: "👑", duration: "5:55" },
+            { title: "Shape of You", artist: "Ed Sheeran", emoji: "💃", duration: "3:53" },
+        ];
+
+        // ========== DOM ELEMENTS ==========
+        const systemTime = document.getElementById('systemTime');
+        const connectionStatus = document.getElementById('connectionStatus');
+        const connectionText = document.getElementById('connectionText');
+        const gestureToast = document.getElementById('gestureToast');
+        const albumArt = document.getElementById('albumArt');
+        const trackTitle = document.getElementById('trackTitle');
+        const trackArtist = document.getElementById('trackArtist');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const volumeFill = document.getElementById('volumeFill');
+        const volumeText = document.getElementById('volumeText');
+        const volumeIcon = document.getElementById('volumeIcon');
+        const progressFill = document.getElementById('progressFill');
+        const currentTime = document.getElementById('currentTime');
+        const totalTime = document.getElementById('totalTime');
+        const trackNumber = document.getElementById('trackNumber');
+        const audioPlayer = document.getElementById('audioPlayer');
+
+        // ========== SYSTEM TIME UPDATE ==========
+        function updateSystemTime() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            systemTime.textContent = `${hours}:${minutes}`;
+        }
+        setInterval(updateSystemTime, 1000);
+        updateSystemTime();
+
+        // ========== WEBSOCKET CONNECTION ==========
+        function connectWebSocket() {
+            const wsUrl = 'ws://10.0.2.2:8000/ws';
+            
+            console.log('Connecting to WebSocket:', wsUrl);
+            
+            try {
+                ws = new WebSocket(wsUrl);
+
+                ws.onopen = () => {
+                    console.log('WebSocket connected!');
+                    updateConnectionStatus(true);
+                    
+                    if (reconnectInterval) {
+                        clearInterval(reconnectInterval);
+                        reconnectInterval = null;
+                    }
+
+                    setInterval(() => {
+                        if (ws && ws.readyState === WebSocket.OPEN) {
+                            ws.send('ping');
+                        }
+                    }, 30000);
+                };
+
+                ws.onmessage = (event) => {
+                    console.log('WebSocket message received:', event.data);
+                    try {
+                        const data = JSON.parse(event.data);
+                        handleGestureAction(data);
+                    } catch (e) {
+                        console.error('Failed to parse message:', e);
+                    }
+                };
+
+                ws.onerror = (error) => {
+                    console.error('WebSocket error:', error);
+                    updateConnectionStatus(false);
+                };
+
+                ws.onclose = () => {
+                    console.log('WebSocket disconnected');
+                    updateConnectionStatus(false);
+                    
+                    if (!reconnectInterval) {
+                        reconnectInterval = setInterval(() => {
+                            console.log('Attempting to reconnect...');
+                            connectWebSocket();
+                        }, 3000);
+                    }
+                };
+
+            } catch (error) {
+                console.error('WebSocket connection failed:', error);
+                updateConnectionStatus(false);
+            }
+        }
+
+        function updateConnectionStatus(connected) {
+            if (connected) {
+                connectionStatus.className = 'connection-status connected';
+                connectionText.textContent = 'Connected';
+            } else {
+                connectionStatus.className = 'connection-status disconnected';
+                connectionText.textContent = 'Disconnected';
+            }
+        }
+
+        // ========== GESTURE ACTION HANDLER ==========
+        function handleGestureAction(data) {
+            const action = data.action;
+            const gesture = data.gesture || action;
+
+            console.log('Handling action:', action, 'from gesture:', gesture);
+
+            showGestureToast(action);
+
+            switch (action) {
+                case 'play_pause':
+                    togglePlayPause();
+                    break;
+                case 'next_track':
+                    nextTrack();
+                    break;
+                case 'prev_track':
+                    prevTrack();
+                    break;
+                case 'volume_up':
+                    adjustVolume(10);
+                    break;
+                case 'volume_down':
+                    adjustVolume(-10);
+                    break;
+                case 'shuffle':
+                    shufflePlaylist();
+                    break;
+                case 'repeat':
+                    toggleRepeat();
+                    break;
+                default:
+                    console.log('Unknown action:', action);
+            }
+        }
+
+        function showGestureToast(action) {
+            const messages = {
+                'play_pause': '⏯️ Play/Pause',
+                'next_track': '⏭️ Next Track',
+                'prev_track': '⏮️ Previous Track',
+                'volume_up': '🔊 Volume Up',
+                'volume_down': '🔉 Volume Down',
+                'shuffle': '🔀 Shuffle',
+                'repeat': '🔁 Repeat'
+            };
+
+            gestureToast.textContent = messages[action] || action;
+            gestureToast.classList.add('show');
+
+            setTimeout(() => {
+                gestureToast.classList.remove('show');
+            }, 1500);
+        }
+
+        // ========== MEDIA CONTROLS ==========
+        function togglePlayPause() {
+            isPlaying = !isPlaying;
+            playPauseBtn.textContent = isPlaying ? '⏸️' : '▶️';
+            albumArt.classList.toggle('playing', isPlaying);
+
+            if (isPlaying) {
+                audioPlayer.play().catch(e => console.log('Audio play failed:', e));
+            } else {
+                audioPlayer.pause();
+            }
+        }
+
+        function nextTrack() {
+            currentTrackIndex = (currentTrackIndex + 1) % playlist.length;
+            updateTrackDisplay('left');
+        }
+
+        function prevTrack() {
+            currentTrackIndex = (currentTrackIndex - 1 + playlist.length) % playlist.length;
+            updateTrackDisplay('right');
+        }
+
+        function updateTrackDisplay(direction) {
+            const track = playlist[currentTrackIndex];
+            
+            const infoElement = document.querySelector('.track-info');
+            infoElement.classList.add(direction === 'left' ? 'slide-left' : 'slide-right');
+            
+            albumArt.textContent = track.emoji;
+            trackTitle.textContent = track.title;
+            trackArtist.textContent = track.artist;
+            totalTime.textContent = track.duration;
+            trackNumber.textContent = `${currentTrackIndex + 1} / ${playlist.length}`;
+            
+            albumArt.classList.add('playing');
+            setTimeout(() => albumArt.classList.remove('playing'), 800);
+            
+            setTimeout(() => {
+                infoElement.classList.remove('slide-left', 'slide-right');
+            }, 500);
+        }
+
+        function adjustVolume(delta) {
+            currentVolume = Math.max(0, Math.min(100, currentVolume + delta));
+            volumeFill.style.width = currentVolume + '%';
+            volumeText.textContent = currentVolume + '%';
+            audioPlayer.volume = currentVolume / 100;
+
+            // Update volume icon
+            if (currentVolume === 0) {
+                volumeIcon.textContent = '🔇';
+            } else if (currentVolume < 33) {
+                volumeIcon.textContent = '🔈';
+            } else if (currentVolume < 66) {
+                volumeIcon.textContent = '🔉';
+            } else {
+                volumeIcon.textContent = '🔊';
+            }
+
+            // Visual feedback
+            volumeFill.style.transition = 'width 0.3s ease, box-shadow 0.3s ease';
+            volumeFill.style.boxShadow = '0 0 25px rgba(102, 126, 234, 0.9)';
+            setTimeout(() => {
+                volumeFill.style.boxShadow = 'none';
+            }, 300);
+        }
+
+        function shufflePlaylist() {
+            currentTrackIndex = Math.floor(Math.random() * playlist.length);
+            updateTrackDisplay('left');
+        }
+
+        function toggleRepeat() {
+            audioPlayer.loop = !audioPlayer.loop;
+            gestureToast.textContent = audioPlayer.loop ? '🔁 Repeat On' : '🔁 Repeat Off';
+            gestureToast.classList.add('show');
+            setTimeout(() => gestureToast.classList.remove('show'), 1500);
+        }
+
+        // ========== BUTTON CLICK HANDLERS ==========
+        playPauseBtn.addEventListener('click', togglePlayPause);
+        nextBtn.addEventListener('click', nextTrack);
+        prevBtn.addEventListener('click', prevTrack);
+
+        // ========== PROGRESS BAR ANIMATION ==========
+        audioPlayer.addEventListener('timeupdate', () => {
+            if (audioPlayer.duration) {
+                const progress = (audioPlayer.currentTime / audioPlayer.duration) * 100;
+                progressFill.style.width = progress + '%';
+                
+                const mins = Math.floor(audioPlayer.currentTime / 60);
+                const secs = Math.floor(audioPlayer.currentTime % 60);
+                currentTime.textContent = `${mins}:${String(secs).padStart(2, '0')}`;
+            }
+        });
+
+        // ========== INITIALIZATION ==========
+        window.addEventListener('load', () => {
+            console.log('Automotive Media Player loaded');
+            connectWebSocket();
+            updateTrackDisplay('left');
+            audioPlayer.volume = currentVolume / 100;
+        });
+    </script>
+</body>
+</html>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #ffffff;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 40px;
+            max-width: 1200px;
+        }
+
+        /* Connection Status Banner */
+        .connection-status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            border-radius: 25px;
+            font-size: 14px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            z-index: 1000;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        .connection-status.connected {
+            background: rgba(76, 175, 80, 0.2);
+            border: 2px solid #4CAF50;
+            color: #4CAF50;
+        }
+
+        .connection-status.disconnected {
+            background: rgba(244, 67, 54, 0.2);
+            border: 2px solid #F44336;
+            color: #F44336;
+        }
+
+        .connection-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .connected .connection-dot {
+            background: #4CAF50;
+        }
+
+        .disconnected .connection-dot {
+            background: #F44336;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Gesture Indicator Toast */
+        .gesture-toast {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            padding: 30px 50px;
+            background: rgba(33, 150, 243, 0.95);
+            border-radius: 20px;
+            font-size: 32px;
+            font-weight: bold;
+            z-index: 2000;
+            box-shadow: 0 8px 32px rgba(33, 150, 243, 0.5);
+            transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            pointer-events: none;
+        }
+
+        .gesture-toast.show {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* Album Art Section */
+        .album-section {
+            text-align: center;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .album-art {
+            width: 300px;
+            height: 300px;
+            border-radius: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 100px;
+            margin-bottom: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            transition: transform 0.5s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .album-art::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.1), transparent);
+            transform: rotate(45deg);
+            animation: shimmer 3s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) translateY(100%) rotate(45deg); }
+        }
+
+        .album-art.playing {
+            animation: bounce 1s ease;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .track-info {
+            margin-top: 20px;
+        }
+
+        .track-title {
+            font-size: 36px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .track-artist {
+            font-size: 24px;
+            color: #b0b0b0;
+        }
+
+        /* Controls Section */
+        .controls-section {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+            border-radius: 10px;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 40px;
+        }
+
+        .control-btn {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.1);
+            border: 3px solid rgba(255,255,255,0.3);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 36px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .control-btn:hover {
+            background: rgba(255,255,255,0.2);
+            transform: scale(1.1);
+        }
+
+        .control-btn:active {
+            transform: scale(0.95);
+        }
+
+        .control-btn.play-pause {
+            width: 100px;
+            height: 100px;
+            font-size: 48px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.5);
+        }
+
+        /* Volume Section */
+        .volume-section {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            justify-content: center;
+        }
+
+        .volume-icon {
+            font-size: 28px;
+        }
+
+        .volume-bar {
+            width: 300px;
+            height: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .volume-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 70%;
+            transition: width 0.3s ease;
+            border-radius: 10px;
+        }
+
+        .volume-text {
+            font-size: 20px;
+            min-width: 50px;
+            text-align: right;
+        }
+
+        /* Slide Animation */
+        .slide-left {
+            animation: slideLeft 0.5s ease;
+        }
+
+        .slide-right {
+            animation: slideRight 0.5s ease;
+        }
+
+        @keyframes slideLeft {
+            0% { transform: translateX(100px); opacity: 0; }
+            100% { transform: translateX(0); opacity: 1; }
+        }
+
+        @keyframes slideRight {
+            0% { transform: translateX(-100px); opacity: 0; }
+            100% { transform: translateX(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Connection Status -->
+        <div class="connection-status disconnected" id="connectionStatus">
+            <div class="connection-dot"></div>
+            <span id="connectionText">Connecting...</span>
+        </div>
+
+        <!-- Gesture Toast Notification -->
+        <div class="gesture-toast" id="gestureToast"></div>
+
+        <!-- Album Art and Track Info -->
+        <div class="album-section">
+            <div class="album-art" id="albumArt">
+                🎵
+            </div>
+            <div class="track-info">
+                <div class="track-title" id="trackTitle">Drive My Car</div>
+                <div class="track-artist" id="trackArtist">The Beatles</div>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls-section">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+
+            <div class="controls">
+                <div class="control-btn" id="prevBtn">⏮️</div>
+                <div class="control-btn play-pause" id="playPauseBtn">▶️</div>
+                <div class="control-btn" id="nextBtn">⏭️</div>
+            </div>
+
+            <div class="volume-section">
+                <div class="volume-icon">🔊</div>
+                <div class="volume-bar">
+                    <div class="volume-fill" id="volumeFill"></div>
+                </div>
+                <div class="volume-text" id="volumeText">70%</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden Audio Element -->
+    <audio id="audioPlayer" loop>
+        <source src="demo_track.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        // ========== STATE ==========
+        let isPlaying = false;
+        let currentVolume = 70;
+        let currentTrackIndex = 0;
+        let ws = null;
+        let reconnectInterval = null;
+
+        // Track playlist
+        const playlist = [
+            { title: "Drive My Car", artist: "The Beatles", emoji: "🎵" },
+            { title: "Blinding Lights", artist: "The Weeknd", emoji: "✨" },
+            { title: "Levitating", artist: "Dua Lipa", emoji: "🚀" },
+            { title: "Stayin' Alive", artist: "Bee Gees", emoji: "🕺" },
+            { title: "Bohemian Rhapsody", artist: "Queen", emoji: "👑" },
+            { title: "Shape of You", artist: "Ed Sheeran", emoji: "💃" },
+        ];
+
+        // ========== DOM ELEMENTS ==========
+        const connectionStatus = document.getElementById('connectionStatus');
+        const connectionText = document.getElementById('connectionText');
+        const gestureToast = document.getElementById('gestureToast');
+        const albumArt = document.getElementById('albumArt');
+        const trackTitle = document.getElementById('trackTitle');
+        const trackArtist = document.getElementById('trackArtist');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const volumeFill = document.getElementById('volumeFill');
+        const volumeText = document.getElementById('volumeText');
+        const progressFill = document.getElementById('progressFill');
+        const audioPlayer = document.getElementById('audioPlayer');
+
+        // ========== WEBSOCKET CONNECTION ==========
+        function connectWebSocket() {
+            // Android emulator uses 10.0.2.2 to access host machine's localhost
+            const wsUrl = 'ws://10.0.2.2:8000/ws';
+            
+            console.log('Connecting to WebSocket:', wsUrl);
+            
+            try {
+                ws = new WebSocket(wsUrl);
+
+                ws.onopen = () => {
+                    console.log('WebSocket connected!');
+                    updateConnectionStatus(true);
+                    
+                    // Clear reconnect interval
+                    if (reconnectInterval) {
+                        clearInterval(reconnectInterval);
+                        reconnectInterval = null;
+                    }
+
+                    // Send heartbeat ping every 30 seconds
+                    setInterval(() => {
+                        if (ws && ws.readyState === WebSocket.OPEN) {
+                            ws.send('ping');
+                        }
+                    }, 30000);
+                };
+
+                ws.onmessage = (event) => {
+                    console.log('WebSocket message received:', event.data);
+                    try {
+                        const data = JSON.parse(event.data);
+                        handleGestureAction(data);
+                    } catch (e) {
+                        console.error('Failed to parse message:', e);
+                    }
+                };
+
+                ws.onerror = (error) => {
+                    console.error('WebSocket error:', error);
+                    updateConnectionStatus(false);
+                };
+
+                ws.onclose = () => {
+                    console.log('WebSocket disconnected');
+                    updateConnectionStatus(false);
+                    
+                    // Auto-reconnect every 3 seconds
+                    if (!reconnectInterval) {
+                        reconnectInterval = setInterval(() => {
+                            console.log('Attempting to reconnect...');
+                            connectWebSocket();
+                        }, 3000);
+                    }
+                };
+
+            } catch (error) {
+                console.error('WebSocket connection failed:', error);
+                updateConnectionStatus(false);
+            }
+        }
+
+        function updateConnectionStatus(connected) {
+            if (connected) {
+                connectionStatus.className = 'connection-status connected';
+                connectionText.textContent = 'Connected';
+            } else {
+                connectionStatus.className = 'connection-status disconnected';
+                connectionText.textContent = 'Disconnected';
+            }
+        }
+
+        // ========== GESTURE ACTION HANDLER ==========
+        function handleGestureAction(data) {
+            const action = data.action;
+            const gesture = data.gesture || action;
+
+            console.log('Handling action:', action, 'from gesture:', gesture);
+
+            // Show gesture toast
+            showGestureToast(action);
+
+            // Execute action
+            switch (action) {
+                case 'play_pause':
+                    togglePlayPause();
+                    break;
+                case 'next_track':
+                    nextTrack();
+                    break;
+                case 'prev_track':
+                    prevTrack();
+                    break;
+                case 'volume_up':
+                    adjustVolume(10);
+                    break;
+                case 'volume_down':
+                    adjustVolume(-10);
+                    break;
+                case 'shuffle':
+                    shufflePlaylist();
+                    break;
+                case 'repeat':
+                    toggleRepeat();
+                    break;
+                default:
+                    console.log('Unknown action:', action);
+            }
+        }
+
+        function showGestureToast(action) {
+            const messages = {
+                'play_pause': '⏯️ Play/Pause',
+                'next_track': '⏭️ Next Track',
+                'prev_track': '⏮️ Previous Track',
+                'volume_up': '🔊 Volume Up',
+                'volume_down': '🔉 Volume Down',
+                'shuffle': '🔀 Shuffle',
+                'repeat': '🔁 Repeat'
+            };
+
+            gestureToast.textContent = messages[action] || action;
+            gestureToast.classList.add('show');
+
+            setTimeout(() => {
+                gestureToast.classList.remove('show');
+            }, 1500);
+        }
+
+        // ========== MEDIA CONTROLS ==========
+        function togglePlayPause() {
+            isPlaying = !isPlaying;
+            playPauseBtn.textContent = isPlaying ? '⏸️' : '▶️';
+            albumArt.classList.toggle('playing', isPlaying);
+
+            if (isPlaying) {
+                audioPlayer.play().catch(e => console.log('Audio play failed:', e));
+            } else {
+                audioPlayer.pause();
+            }
+        }
+
+        function nextTrack() {
+            currentTrackIndex = (currentTrackIndex + 1) % playlist.length;
+            updateTrackDisplay('left');
+        }
+
+        function prevTrack() {
+            currentTrackIndex = (currentTrackIndex - 1 + playlist.length) % playlist.length;
+            updateTrackDisplay('right');
+        }
+
+        function updateTrackDisplay(direction) {
+            const track = playlist[currentTrackIndex];
+            
+            // Add slide animation
+            const infoElement = document.querySelector('.track-info');
+            infoElement.classList.add(direction === 'left' ? 'slide-left' : 'slide-right');
+            
+            albumArt.textContent = track.emoji;
+            trackTitle.textContent = track.title;
+            trackArtist.textContent = track.artist;
+            
+            albumArt.classList.add('playing');
+            setTimeout(() => albumArt.classList.remove('playing'), 500);
+            
+            // Remove animation class after animation completes
+            setTimeout(() => {
+                infoElement.classList.remove('slide-left', 'slide-right');
+            }, 500);
+        }
+
+        function adjustVolume(delta) {
+            currentVolume = Math.max(0, Math.min(100, currentVolume + delta));
+            volumeFill.style.width = currentVolume + '%';
+            volumeText.textContent = currentVolume + '%';
+            audioPlayer.volume = currentVolume / 100;
+
+            // Visual feedback
+            volumeFill.style.transition = 'width 0.3s ease, box-shadow 0.3s ease';
+            volumeFill.style.boxShadow = '0 0 20px rgba(102, 126, 234, 0.8)';
+            setTimeout(() => {
+                volumeFill.style.boxShadow = 'none';
+            }, 300);
+        }
+
+        function shufflePlaylist() {
+            currentTrackIndex = Math.floor(Math.random() * playlist.length);
+            updateTrackDisplay('left');
+        }
+
+        function toggleRepeat() {
+            audioPlayer.loop = !audioPlayer.loop;
+            showGestureToast(audioPlayer.loop ? '🔁 Repeat On' : '🔁 Repeat Off');
+        }
+
+        // ========== BUTTON CLICK HANDLERS (Fallback) ==========
+        playPauseBtn.addEventListener('click', togglePlayPause);
+        nextBtn.addEventListener('click', nextTrack);
+        prevBtn.addEventListener('click', prevTrack);
+
+        // ========== PROGRESS BAR ANIMATION ==========
+        audioPlayer.addEventListener('timeupdate', () => {
+            if (audioPlayer.duration) {
+                const progress = (audioPlayer.currentTime / audioPlayer.duration) * 100;
+                progressFill.style.width = progress + '%';
+            }
+        });
+
+        // ========== INITIALIZATION ==========
+        window.addEventListener('load', () => {
+            console.log('Page loaded, connecting to WebSocket...');
+            connectWebSocket();
+            updateTrackDisplay('left');
+            
+            // Set initial volume
+            audioPlayer.volume = currentVolume / 100;
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+venv/
+venv310/
+env/
+.env
+
+# Model files (large binaries — regenerate with train_model.py)
+models/*.pkl
+
+# Data (large CSV — regenerate with collect_data.py)
+data/gesture_dataset.csv
+
+# Logs
+logs/
+
+# Scan images (user-provided)
+scans/*
+!scans/.gitkeep
+
+# Hypothesis test database
+.hypothesis/
+
+# pytest cache
+.pytest_cache/
+
+# VS Code
+.vscode/
+
+# Kiro specs (optional — remove this line if you want specs in repo)
+# .kiro/
+
+# OS
+.DS_Store
+Thumbs.db
